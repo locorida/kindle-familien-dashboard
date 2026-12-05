@@ -28,7 +28,7 @@ jobs:
       - uses: docker/setup-buildx-action@v3
 
       - name: Server-Image bauen
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: server
           load: true
@@ -126,7 +126,7 @@ jobs:
             org.opencontainers.image.title=Kindle-Familien-Dashboard
             org.opencontainers.image.description=Bild-Generator für ein Kindle-4-E-Ink-Familien-Dashboard
 
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: server
           platforms: linux/amd64,linux/arm64,linux/arm/v7
