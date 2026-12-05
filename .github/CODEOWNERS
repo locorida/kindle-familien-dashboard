@@ -1,0 +1,6 @@
+# Jede Änderung wird von der Maintainerin/dem Maintainer angesehen.
+*                     @locorida
+# Besonders sensibel: Prüfkette und Sicherheitsregeln
+/.github/             @locorida
+/AGENTS.md            @locorida
+/anleitung/05-sicherheit.md @locorida
