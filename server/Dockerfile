@@ -1,12 +1,20 @@
-FROM php:8.3-apache
+FROM php:8.5-apache
 
-# GD mit FreeType (für Schriften), DejaVu-Schriften, Zeitzonendaten
+# GD mit FreeType (für Schriften), DejaVu-Schriften, Zeitzonendaten.
+# mbstring (Umlaute, Zeilenumbruch) bringt das PHP-Image bis 8.5 selbst mit, ab 8.6
+# nicht mehr – dann wird es hier nachinstalliert. So übersteht das Image auch das
+# nächste PHP-Update.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
         libfreetype6-dev libpng-dev libjpeg62-turbo-dev \
         fonts-dejavu-core fonts-dejavu-extra tzdata \
  && docker-php-ext-configure gd --with-freetype --with-jpeg \
  && docker-php-ext-install -j"$(nproc)" gd \
+ && if ! php -m | grep -qi '^mbstring$'; then \
+        apt-get install -y --no-install-recommends libonig-dev \
+     && docker-php-ext-install -j"$(nproc)" mbstring; \
+    fi \
+ && php -m | grep -qi '^mbstring$' \
  && rm -rf /var/lib/apt/lists/*
 
 ENV TZ=Europe/Berlin \

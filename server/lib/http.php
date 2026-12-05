@@ -48,7 +48,6 @@ function hole_mit_cache(string $quelle, string $cacheOrdner, int $minuten, ?call
     } elseif ($pruefe !== null && !$pruefe($inhalt)) {
         $fehler = 'unerwartete Antwort';
     }
-    curl_close($ch);
 
     if ($fehler === '') {
         @file_put_contents($cacheDatei . '.tmp', $inhalt);

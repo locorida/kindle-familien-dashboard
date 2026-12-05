@@ -3,12 +3,17 @@ name: Prüfen und veröffentlichen
 # Prüft jeden Push und jeden Pull Request. Auf main und bei Versions-Tags (v1.2.3)
 # wird danach das fertige Docker-Image nach ghcr.io gebaut – für amd64, arm64 und
 # armv7 (Raspberry Pi mit 32-Bit-System).
+# Jeden Montag läuft alles zusätzlich von selbst: Das Image wird mit dem aktuellen
+# PHP-Basis-Image neu gebaut, damit Sicherheitspatches ankommen, auch wenn sich am
+# Repository nichts ändert.
 
 on:
   push:
     branches: [main]
     tags: ['v*']
   pull_request:
+  schedule:
+    - cron: '17 4 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -36,6 +41,10 @@ jobs:
           context: server
           load: true
           tags: kindle-dashboard:test
+          # Immer das aktuelle PHP-Basis-Image holen; montags zusätzlich ohne Cache,
+          # damit auch die Debian-Pakete (z. B. libpng) frisch installiert werden.
+          pull: true
+          no-cache: ${{ github.event_name == 'schedule' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -99,7 +108,7 @@ jobs:
   image:
     name: Docker-Image veröffentlichen
     needs: [tests, shellcheck, geheimnisse]
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -134,6 +143,8 @@ jobs:
           context: server
           platforms: linux/amd64,linux/arm64,linux/arm/v7
           push: true
+          pull: true
+          no-cache: ${{ github.event_name == 'schedule' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

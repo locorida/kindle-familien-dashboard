@@ -41,6 +41,5 @@ function aktion_ausfuehren(array $config, string $name): string
     ]);
     curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    curl_close($ch);
     return $code === 200 ? (string) $a['text'] : 'Hat nicht geklappt: ' . $a['text'] . ' (HA ' . ($code ?: 'nicht erreichbar') . ')';
 }

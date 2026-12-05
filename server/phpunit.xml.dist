@@ -5,6 +5,8 @@
          cacheDirectory=".phpunit.cache"
          colors="true"
          failOnWarning="true"
+         failOnDeprecation="true"
+         failOnPhpunitDeprecation="false"
          failOnRisky="true">
     <testsuites>
         <testsuite name="dashboard">

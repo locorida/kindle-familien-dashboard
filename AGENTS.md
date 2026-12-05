@@ -24,7 +24,7 @@ Die Nutzer sind meist **keine Programmierer**, sondern technisch Interessierte. 
 
 ```
 Kalender (iCal, HTTPS) ─┐
-Home Assistant (REST) ──┼─> server/ (PHP 8.3 + GD, Docker, Port 8080) ──> GET /dashboard.php ──> PNG 600×800, 16 Graustufen
+Home Assistant (REST) ──┼─> server/ (PHP 8.5 + GD, Docker, Port 8080) ──> GET /dashboard.php ──> PNG 600×800, 16 Graustufen
 erinnerungen.txt ───────┘                                                       ▲
                                                                                 │ WLAN, nur Heimnetz
                                                   kindle/ (kindle-dash, cron-Plan, RTC-Suspend) ──┘
