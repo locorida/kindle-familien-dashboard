@@ -1,4 +1,4 @@
-FROM php:8.3-apache
+FROM php:8.6-apache
 
 # GD mit FreeType (für Schriften), DejaVu-Schriften, Zeitzonendaten
 RUN apt-get update \
