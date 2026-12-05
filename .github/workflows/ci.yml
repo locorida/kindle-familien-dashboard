@@ -14,8 +14,11 @@ on:
 permissions:
   contents: read
 
+# Pull Requests: ein neuer Push bricht den alten Lauf ab (nur der neueste Stand zählt).
+# main und Tags: jeder Lauf hat eine eigene Gruppe und läuft vollständig – sonst
+# ersetzt GitHub bei schnell aufeinanderfolgenden Merges wartende Läufe („cancelled“).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
