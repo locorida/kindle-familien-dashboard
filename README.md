@@ -97,8 +97,13 @@ Bei jeder Änderung prüft GitHub automatisch:
 
 Mit einem Bild pro Stunde von 6 bis 21 Uhr und Nachtruhe: **etwa 3 % Akku pro Tag**, also rund **4–5 Wochen** pro Ladung (Kindle 4 mit Originalakku, gemessen über fünf Tage). Halbstündliche Bilder kosten ungefähr doppelt so viel. Den Akkustand schreibt der Kindle in sein Protokoll (siehe [Fehlersuche](anleitung/06-fehlersuche.md#akkustand-ablesen)).
 
+## Wie es dazu kam
+
+Die Idee eines E-Ink-Familien-Dashboards stammt von **[Konstantin Singer](https://www.linkedin.com/in/konstantinsinger/)**. Ich habe sie aufgegriffen und abgewandelt: als Upcycling eines alten Kindle 4, mit Home Assistant als Datenquelle und Tasten, die Licht und Rollos schalten. Wie das Projekt entstanden ist, steht in meinem **[LinkedIn-Beitrag](https://www.linkedin.com/posts/matthias-max_homeassistant-smarthome-eink-share-7534538014253961217--Rpl/)**.
+
 ## Danke
 
+- **Konstantin Singer** für die Idee, die hinter diesem Projekt steht.
 - **[kindle-dash](https://github.com/pascalw/kindle-dash)** von Pascal Widdershoven – das Abholprogramm auf dem Kindle (MIT-Lizenz).
 - Die Kindle-Community im **[MobileRead-Forum](https://www.mobileread.com/forums/showthread.php?t=88004)** für Jailbreak und USBNetwork.
 
