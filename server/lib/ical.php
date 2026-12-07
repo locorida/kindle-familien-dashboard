@@ -15,8 +15,10 @@ const ICAL_WOCHENTAGE = ['SU' => 0, 'MO' => 1, 'TU' => 2, 'WE' => 3, 'TH' => 4, 
 // Liest den Text einer .ics-Datei und liefert die VEVENTs als Arrays.
 function ical_lese(string $text, DateTimeZone $tz): array
 {
-    $text = str_replace(["\r\n", "\r"], "\n", als_utf8($text));
-    $text = preg_replace("/\n[ \t]/", '', $text);   // gefaltete Zeilen zusammenfügen
+    // Erst Zeilen zusammenfügen, dann den Zeichensatz prüfen: Kalender falten nach Bytes
+    // (RFC 5545) und dürfen dabei mitten in einem Umlaut oder Emoji umbrechen.
+    $text = str_replace(["\r\n", "\r"], "\n", $text);
+    $text = als_utf8(preg_replace("/\n[ \t]/", '', $text));   // gefaltete Zeilen zusammenfügen
 
     $events = [];
     $ev = null;
