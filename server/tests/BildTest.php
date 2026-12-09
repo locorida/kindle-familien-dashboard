@@ -57,6 +57,12 @@ final class BildTest extends TestCase
             ]],
             'morgen' => [['modus' => 'morgen']],
             'blaettern' => [['modus' => 'datum', 'tag' => test_tag('2026-12-08')]],
+            'emoji' => [['kalender' => ['termine' => [
+                ['titel' => "\u{2709} Briefe an Tante & Onkel", 'ganztags' => false, 'zeit' => '17:00', 'sort' => 1],
+                ['titel' => "\u{1F3BE} Tennis im Verein", 'ganztags' => false, 'zeit' => '18:00', 'sort' => 2],
+                ['titel' => "\u{1F382}\u{1F389} Geburtstag \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} \u{1F44D}\u{1F3FD} \u{2764}\u{FE0F} \u{1FAE8}",
+                    'ganztags' => true, 'zeit' => 'ganztags', 'sort' => 0],
+            ], 'quellen' => [], 'kein_kalender' => false, 'nicht_erreichbar' => false]]],
         ];
     }
 
@@ -77,6 +83,31 @@ final class BildTest extends TestCase
         $ordner = dirname(__DIR__) . '/build';
         @mkdir($ordner, 0775, true);
         file_put_contents($ordner . '/bild-' . $this->dataName() . '.png', $png);
+    }
+
+    public function testEmojisKommenAusDerEmojiSchrift(): void
+    {
+        $this->assertNotNull(emoji_schrift(), 'Emoji-Schrift fehlt im Image (siehe Dockerfile)');
+        $tennis = text_stuecke("\u{1F3BE} Tennis", 'normal');
+        $this->assertSame([[emoji_schrift(), "\u{E3BE}"], [schrift('normal'), ' Tennis']], $tennis,
+            '🎾 (U+1F3BE) liegt in der Emoji-Schrift auf U+E3BE, weil GD nur bis U+FFFF liest');
+        $this->assertSame(emoji_schrift(), text_stuecke("\u{1FAE8}", 'normal')[0][0], 'auch neue Emojis (Unicode 15)');
+        $this->assertSame(schrift('fett'), text_stuecke("\u{2709} Post", 'fett')[0][0], 'DejaVu kennt ✉ selbst');
+    }
+
+    public function testEmojiIstEinZeichenBreitUndNichtVierBytes(): void
+    {
+        $eins = textbreite("\u{1F3BE}", 20, 'normal');
+        $this->assertGreaterThan(10, $eins);
+        $this->assertLessThan(40, $eins, 'Zeichensalat „ðŸŽ¾“ wäre viel breiter');
+        $this->assertSame(textbreite("\u{1F44D}", 20, 'normal'), textbreite("\u{1F44D}\u{1F3FD}\u{FE0F}", 20, 'normal'),
+            'Hautfarbe und Varianten-Wähler werden weggelassen');
+        $this->assertSame(textbreite("\u{1F468}\u{1F469}\u{1F467}", 20, 'normal'),
+            textbreite("\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", 20, 'normal'), 'Verbinder (ZWJ) fällt weg');
+        $this->assertGreaterThan(textbreite("\u{1F3BE}", 20, 'normal') + textbreite('Tennis', 20, 'normal'),
+            textbreite("\u{1F3BE}Tennis", 20, 'normal'), 'Text rückt nicht in das Emoji hinein');
+        $this->assertGreaterThan(textbreite('A © B', 20, 'normal'), textbreite('A &#169; B', 20, 'normal'),
+            '„&#169;“ im Termintitel bleibt Text und wird nicht zu ©');
     }
 
     public function testFehlerbild(): void

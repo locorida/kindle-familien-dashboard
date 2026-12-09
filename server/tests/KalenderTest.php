@@ -80,6 +80,16 @@ final class KalenderTest extends TestCase
         $this->assertSame(['bis 10:00 Dienstreise'], self::am('2026-12-02', $ev));
     }
 
+    public function testEmojiBleibtErhaltenAuchWennDieZeileMittendrinGefaltetIst(): void
+    {
+        // 🎾 = F0 9F 8E BE; die Faltung trennt das Emoji nach dem zweiten Byte.
+        $ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:e\r\nDTSTART;TZID=Europe/Berlin:20261201T180000\r\n"
+            . "SUMMARY:\u{1F3BE} Tennis im Verein\r\n"
+            . "LOCATION:Musterstra\u{DF}e \xF0\x9F\r\n \x8E\xBE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        $ev = ical_lese($ics, new DateTimeZone(TEST_ZEITZONE));
+        $this->assertSame(["18:00 \u{1F3BE} Tennis im Verein"], self::am('2026-12-01', $ev));
+    }
+
     public function testUtcZeitUndAbgesagterEinzeltermin(): void
     {
         $ics = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:s\nDTSTART:20261201T090000Z\nRRULE:FREQ=DAILY\nSUMMARY:Täglich\nEND:VEVENT\n"

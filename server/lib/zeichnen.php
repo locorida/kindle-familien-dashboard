@@ -25,22 +25,174 @@ function grau(GdImage $im, int $g): int
     return imagecolorallocate($im, $g, $g, $g);
 }
 
+// ---------- Emojis und andere Zeichen, die DejaVu nicht kennt ----------
+// Was die DejaVu-Schrift nicht hat, kommt aus der Emoji-Schrift (Noto Emoji, im Docker-Image).
+// GD liest nur Zeichen bis U+FFFF; Emojis darüber (U+1F000–U+1FAFF) liegen in der
+// Emoji-Schrift zusätzlich im privaten Bereich ab U+E000 (werkzeuge/emoji-schrift.py).
+
+const EMOJI_SCHRIFT = '/usr/share/fonts/truetype/noto-emoji/NotoEmoji.ttf';
+const EMOJI_ANFANG = 0x1F000;
+const EMOJI_ENDE = 0x1FAFF;
+const EMOJI_PRIVAT = 0xE000;
+
+function emoji_schrift(): ?string
+{
+    $pfad = getenv('EMOJI_SCHRIFT') ?: EMOJI_SCHRIFT;
+    return is_file($pfad) ? $pfad : null;
+}
+
+// Alle Zeichen (Unicode-Nummern als Schlüssel), für die eine TrueType-Schrift eine Glyphe hat.
+// Liest die cmap-Tabelle selbst, weil GD nicht verrät, ob eine Schrift ein Zeichen kennt.
+function schrift_zeichen(string $pfad): array
+{
+    static $cache = [];
+    if (isset($cache[$pfad])) {
+        return $cache[$pfad];
+    }
+    $zeichen = [];
+    $d = @file_get_contents($pfad);
+    $n = fn(int $o): int => unpack('n', $d, $o)[1];
+    $N = fn(int $o): int => unpack('N', $d, $o)[1];
+    try {
+        $cmap = null;
+        if ($d !== false && strlen($d) >= 12) {
+            for ($i = 0, $anzahl = $n(4); $i < $anzahl; $i++) {
+                if (substr($d, 12 + 16 * $i, 4) === 'cmap') {
+                    $cmap = $N(12 + 16 * $i + 8);
+                    break;
+                }
+            }
+        }
+        if ($cmap !== null) {
+            // Unicode-Untertabelle wählen: Format 12 (alle Zeichen) vor Format 4 (nur bis U+FFFF)
+            $tabelle = null;
+            $bestesFormat = 0;
+            for ($i = 0, $anzahl = $n($cmap + 2); $i < $anzahl; $i++) {
+                $plattform = $n($cmap + 4 + 8 * $i);
+                $kodierung = $n($cmap + 6 + 8 * $i);
+                $start = $cmap + $N($cmap + 8 + 8 * $i);
+                $format = $n($start);
+                $unicode = $plattform === 0 || ($plattform === 3 && in_array($kodierung, [1, 10], true));
+                if ($unicode && in_array($format, [4, 12], true) && $format > $bestesFormat) {
+                    [$tabelle, $bestesFormat] = [$start, $format];
+                }
+            }
+            if ($bestesFormat === 12) {
+                for ($g = 0, $gruppen = $N($tabelle + 12); $g < $gruppen; $g++) {
+                    $o = $tabelle + 16 + 12 * $g;
+                    [$von, $bis, $glyphe] = [$N($o), $N($o + 4), $N($o + 8)];
+                    for ($c = $von; $c <= $bis; $c++) {
+                        if ($glyphe + $c - $von !== 0) {
+                            $zeichen[$c] = true;
+                        }
+                    }
+                }
+            } elseif ($bestesFormat === 4) {
+                $seg2 = $n($tabelle + 6);
+                $enden = $tabelle + 14;
+                $anfaenge = $enden + $seg2 + 2;
+                $deltas = $anfaenge + $seg2;
+                $versaetze = $deltas + $seg2;
+                for ($s = 0; $s < $seg2; $s += 2) {
+                    [$von, $bis] = [$n($anfaenge + $s), $n($enden + $s)];
+                    [$delta, $versatz] = [$n($deltas + $s), $n($versaetze + $s)];
+                    for ($c = $von; $c <= $bis && $c !== 0xFFFF; $c++) {
+                        $glyphe = $versatz === 0 ? $c : $n($versaetze + $s + $versatz + 2 * ($c - $von));
+                        if ($versatz === 0 || $glyphe !== 0) {
+                            $glyphe = ($glyphe + $delta) & 0xFFFF;
+                        }
+                        if ($glyphe !== 0) {
+                            $zeichen[$c] = true;
+                        }
+                    }
+                }
+            }
+        }
+    } catch (Throwable) {
+        $zeichen = [];   // beschädigte Schrift: dann eben ohne Ersatzzeichen
+    }
+    return $cache[$pfad] = $zeichen;
+}
+
+// Zeichen, die nur die Darstellung von Emojis steuern: Varianten-Wähler, Verbinder (ZWJ),
+// Hautfarben und Flaggen-Tags. GD kann Emoji-Folgen nicht zusammensetzen – gezeigt
+// werden die Grund-Emojis einzeln, schwarz-weiß (👨‍👩‍👧 → 👨👩👧, 👍🏽 → 👍).
+function ist_emoji_steuerzeichen(int $c): bool
+{
+    return $c === 0x200D || $c === 0xFE0E || $c === 0xFE0F
+        || ($c >= 0x1F3FB && $c <= 0x1F3FF) || ($c >= 0xE0020 && $c <= 0xE007F);
+}
+
+// Zerlegt Text in Stücke [Schriftdatei, Text für GD]: jedes Zeichen in der ersten Schrift,
+// die es kennt (DejaVu, dann Noto Emoji). Unbekanntes zeichnet DejaVu als Kästchen;
+// Zeichen über U+FFFF, die GD gar nicht darstellen kann, fallen weg statt Zeichensalat.
+function text_stuecke(string $text, string $art): array
+{
+    $haupt = schrift($art);
+    $emoji = emoji_schrift();
+    $stuecke = [];
+    foreach (mb_str_split($text) as $z) {
+        $c = mb_ord($z);
+        if ($c === false || ist_emoji_steuerzeichen($c)) {
+            continue;
+        }
+        $pfad = $haupt;
+        if ($c > 0x7F && !isset(schrift_zeichen($haupt)[$c]) && $emoji !== null
+            && isset(schrift_zeichen($emoji)[$c])) {
+            $pfad = $emoji;
+        }
+        if ($c > 0xFFFF) {
+            if ($pfad !== $emoji || $c < EMOJI_ANFANG || $c > EMOJI_ENDE) {
+                continue;
+            }
+            $z = mb_chr($c - EMOJI_ANFANG + EMOJI_PRIVAT);
+        } elseif ($z === '&') {
+            $z = '&#38;';   // GD liest „&#123;“ als Zeichennummer – ein echtes & schützen
+        }
+        $letztes = array_key_last($stuecke);
+        if ($letztes !== null && $stuecke[$letztes][0] === $pfad) {
+            $stuecke[$letztes][1] .= $z;
+        } else {
+            $stuecke[] = [$pfad, $z];
+        }
+    }
+    return $stuecke;
+}
+
+// Breite eines Stücks. Folgt noch ein Stück in anderer Schrift, zählt der Vorschub
+// (wo das nächste Zeichen beginnt) statt nur der sichtbaren Glyphe – gemessen über
+// ein angehängtes „x“, sonst rückt der Text hinter einem Emoji zu nah heran.
+function stueck_breite(float $groesse, string $pfad, string $teil, bool $folgtNoch): int
+{
+    $breite = fn(string $t): int => ($b = imagettfbbox($groesse, 0, $pfad, $t))[2] - $b[0];
+    return $folgtNoch ? $breite($teil . 'x') - $breite('x') : $breite($teil);
+}
+
 function textbreite(string $text, float $groesse, string $art): int
 {
-    $box = imagettfbbox($groesse, 0, schrift($art), $text);
-    return $box[2] - $box[0];
+    $stuecke = text_stuecke($text, $art);
+    $breite = 0;
+    foreach ($stuecke as $i => [$pfad, $teil]) {
+        $breite += stueck_breite($groesse, $pfad, $teil, $i < count($stuecke) - 1);
+    }
+    return $breite;
 }
 
 function text(GdImage $im, string $text, float $groesse, string $art, int $x, int $y, int $farbe): int
 {
-    imagettftext($im, $groesse, 0, $x, $y, $farbe, schrift($art), $text);
-    return textbreite($text, $groesse, $art);
+    $stuecke = text_stuecke($text, $art);
+    $start = $x;
+    foreach ($stuecke as $i => [$pfad, $teil]) {
+        imagettftext($im, $groesse, 0, $x, $y, $farbe, $pfad, $teil);
+        $x += stueck_breite($groesse, $pfad, $teil, $i < count($stuecke) - 1);
+    }
+    return $x - $start;
 }
 
 function text_rechts(GdImage $im, string $text, float $groesse, string $art, int $xRechts, int $y, int $farbe): int
 {
     $b = textbreite($text, $groesse, $art);
-    imagettftext($im, $groesse, 0, $xRechts - $b, $y, $farbe, schrift($art), $text);
+    text($im, $text, $groesse, $art, $xRechts - $b, $y, $farbe);
     return $b;
 }
 
