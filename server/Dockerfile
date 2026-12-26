@@ -5,7 +5,7 @@
 # Emojis deshalb zusätzlich in den privaten Bereich U+E000–U+EAFF (siehe lib/zeichnen.php).
 # Die Schrift ist auf einen festen Stand gepinnt und per Prüfsumme gesichert.
 # Neue Emojis aus späteren Unicode-Versionen: Commit und Prüfsummen hier erneuern.
-FROM --platform=$BUILDPLATFORM python:3.13-slim AS emoji
+FROM --platform=$BUILDPLATFORM python:3.15-slim AS emoji
 ARG NOTO_EMOJI=https://raw.githubusercontent.com/google/fonts/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notoemoji
 RUN pip install --no-cache-dir --root-user-action=ignore fonttools==4.56.0
 ADD --checksum=sha256:de6c18832938afc99caf132b39d6a30a19bac7f2e812e28db2535b4608d27551 \
